@@ -1,0 +1,195 @@
+// CafePOS - Prisma Schema
+// Supports both PostgreSQL (production) and SQLite (local development)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  CASHIER
+  WAITER
+  KITCHEN
+  INVENTORY
+  CUSTOMER
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  WAITING_PAYMENT
+  RESERVED
+  CLEANING
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  READY
+  SERVED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  QRIS
+  CREDIT_CARD
+  DEBIT_CARD
+  E_WALLET
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  WASTE
+  PRODUCTION
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role
+  avatar    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  icon      String?
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  image       String?
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  isAvailable Boolean     @default(true)
+  recipes     Recipe[]
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Ingredient {
+  id              String          @id @default(cuid())
+  name            String
+  unit            String
+  stock           Float
+  minimumStock    Float
+  costPerUnit     Float
+  recipes         Recipe[]
+  stockMovements  StockMovement[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model Recipe {
+  id            String      @id @default(cuid())
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id])
+  ingredientId  String
+  ingredient    Ingredient  @relation(fields: [ingredientId], references: [id])
+  quantity      Float
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([productId, ingredientId])
+}
+
+model Table {
+  id        String      @id @default(cuid())
+  number    Int         @unique
+  name      String?
+  status    TableStatus @default(AVAILABLE)
+  seats     Int         @default(4)
+  orders    Order[]
+  bookings  Booking[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model Order {
+  id              String          @id @default(cuid())
+  orderNumber     String          @unique
+  tableId         String?
+  table           Table?          @relation(fields: [tableId], references: [id])
+  status          OrderStatus     @default(PENDING)
+  notes           String?
+  items           OrderItem[]
+  payment         Payment?
+  totalAmount     Float           @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model OrderItem {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product     @relation(fields: [productId], references: [id])
+  quantity  Int         @default(1)
+  price     Float
+  notes     String?
+  createdAt DateTime    @default(now())
+}
+
+model Payment {
+  id            String          @id @default(cuid())
+  orderId       String          @unique
+  order         Order           @relation(fields: [orderId], references: [id])
+  amount        Float
+  method        PaymentMethod
+  status        PaymentStatus   @default(PENDING)
+  reference     String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model StockMovement {
+  id              String              @id @default(cuid())
+  ingredientId    String
+  ingredient      Ingredient          @relation(fields: [ingredientId], references: [id])
+  type            StockMovementType
+  quantity        Float
+  notes           String?
+  createdAt       DateTime            @default(now())
+}
+
+model Booking {
+  id        String      @id @default(cuid())
+  tableId   String
+  table     Table       @relation(fields: [tableId], references: [id])
+  name      String
+  phone     String?
+  date      DateTime
+  time      String
+  guests    Int
+  status    String      @default("PENDING")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
